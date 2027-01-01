@@ -1,0 +1,277 @@
+openapi: 3.1.0
+info:
+  # Do not change the title, if the title changes, the import paths will be broken
+  title: Api
+  version: 0.1.0
+  description: API specification
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: nfl
+    description: NFL data
+  - name: health
+    description: Health operations
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      description: Returns server health status
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+  /overview:
+    get:
+      operationId: getOverview
+      tags: [nfl]
+      summary: getOverview
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Overview" }
+  /players:
+    get:
+      operationId: listPlayers
+      tags: [nfl]
+      summary: listPlayers
+      parameters:
+        - { name: search, in: query, required: false, schema: { type: string } }
+        - { name: position, in: query, required: false, schema: { type: string } }
+        - { name: team, in: query, required: false, schema: { type: string } }
+        - { name: season, in: query, required: false, schema: { type: integer } }
+        - { name: sort, in: query, required: false, schema: { type: string, enum: [name, games, passingYards, passingTds, rushingYards, rushingTds, receptions, receivingYards, receivingTds, tackles, sacks, interceptions, fantasyPpr] } }
+        - { name: order, in: query, required: false, schema: { type: string, enum: [asc, desc] } }
+        - { name: page, in: query, required: false, schema: { type: integer, minimum: 1 } }
+        - { name: pageSize, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PlayerPage" }
+  /players/{id}:
+    get:
+      operationId: getPlayer
+      tags: [nfl]
+      summary: getPlayer
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PlayerProfile" }
+        "404":
+          description: Not found
+  /teams:
+    get:
+      operationId: listTeams
+      tags: [nfl]
+      summary: listTeams
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TeamList" }
+  /teams/{id}:
+    get:
+      operationId: getTeam
+      tags: [nfl]
+      summary: getTeam
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TeamDetail" }
+        "404":
+          description: Not found
+  /data/sources:
+    get:
+      operationId: listDataSources
+      tags: [nfl]
+      summary: listDataSources
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DataSourceList" }
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+        - status
+    PlayerSummary:
+      type: object
+      required: [id, name, position, team, headshotUrl]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        position: { type: ["string", "null"] }
+        team: { type: ["string", "null"] }
+        headshotUrl: { type: ["string", "null"] }
+    SeasonStats:
+      type: object
+      required: [season, team, games, completions, attempts, passingYards, passingTds, passingInterceptions, passingEpa, carries, rushingYards, rushingTds, targets, receptions, receivingYards, receivingTds, targetShare, tackles, sacks, interceptions, fantasyPpr]
+      properties:
+        season: { type: integer }
+        team: { type: ["string", "null"] }
+        games: { type: integer }
+        completions: { type: integer }
+        attempts: { type: integer }
+        passingYards: { type: integer }
+        passingTds: { type: integer }
+        passingInterceptions: { type: integer }
+        passingEpa: { type: ["number", "null"] }
+        carries: { type: integer }
+        rushingYards: { type: integer }
+        rushingTds: { type: integer }
+        targets: { type: integer }
+        receptions: { type: integer }
+        receivingYards: { type: integer }
+        receivingTds: { type: integer }
+        targetShare: { type: ["number", "null"] }
+        tackles: { type: integer }
+        sacks: { type: number }
+        interceptions: { type: integer }
+        fantasyPpr: { type: number }
+    PlayerRow:
+      type: object
+      required: [id, name, position, team, headshotUrl, stats]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        position: { type: ["string", "null"] }
+        team: { type: ["string", "null"] }
+        headshotUrl: { type: ["string", "null"] }
+        stats: { $ref: "#/components/schemas/SeasonStats" }
+    PlayerPage:
+      type: object
+      required: [items, total, page, pageSize, season, seasons, positions]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/PlayerRow" } }
+        total: { type: integer }
+        page: { type: integer }
+        pageSize: { type: integer }
+        season: { type: integer }
+        seasons: { type: array, items: { type: integer } }
+        positions: { type: array, items: { type: string } }
+    PlayerProfile:
+      type: object
+      required: [id, name, position, team, headshotUrl, birthDate, heightInches, weightPounds, college, jerseyNumber, rookieSeason, draftYear, draftRound, draftPick, status, seasons]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        position: { type: ["string", "null"] }
+        team: { type: ["string", "null"] }
+        headshotUrl: { type: ["string", "null"] }
+        birthDate: { type: ["string", "null"] }
+        heightInches: { type: ["number", "null"] }
+        weightPounds: { type: ["number", "null"] }
+        college: { type: ["string", "null"] }
+        jerseyNumber: { type: ["integer", "null"] }
+        rookieSeason: { type: ["integer", "null"] }
+        draftYear: { type: ["integer", "null"] }
+        draftRound: { type: ["integer", "null"] }
+        draftPick: { type: ["integer", "null"] }
+        status: { type: ["string", "null"] }
+        seasons: { type: array, items: { $ref: "#/components/schemas/SeasonStats" } }
+    Leader:
+      type: object
+      required: [player, value]
+      properties:
+        player: { $ref: "#/components/schemas/PlayerSummary" }
+        value: { type: number }
+    LeaderBoard:
+      type: object
+      required: [key, label, leaders]
+      properties:
+        key: { type: string }
+        label: { type: string }
+        leaders: { type: array, items: { $ref: "#/components/schemas/Leader" } }
+    Game:
+      type: object
+      required: [id, season, week, gameType, date, homeTeam, awayTeam, homeScore, awayScore]
+      properties:
+        id: { type: string }
+        season: { type: integer }
+        week: { type: integer }
+        gameType: { type: string }
+        date: { type: string }
+        homeTeam: { type: string }
+        awayTeam: { type: string }
+        homeScore: { type: ["integer", "null"] }
+        awayScore: { type: ["integer", "null"] }
+    Overview:
+      type: object
+      required: [season, latestCompletedWeek, playerCount, gamesPlayed, updatedAt, leaderBoards, recentGames]
+      properties:
+        season: { type: integer }
+        latestCompletedWeek: { type: integer }
+        playerCount: { type: integer }
+        gamesPlayed: { type: integer }
+        updatedAt: { type: string }
+        leaderBoards: { type: array, items: { $ref: "#/components/schemas/LeaderBoard" } }
+        recentGames: { type: array, items: { $ref: "#/components/schemas/Game" } }
+    Team:
+      type: object
+      required: [id, name, nickname, conference, division, color, secondaryColor, wins, losses, ties, pointsFor, pointsAgainst]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        nickname: { type: string }
+        conference: { type: string }
+        division: { type: string }
+        color: { type: string }
+        secondaryColor: { type: string }
+        wins: { type: integer }
+        losses: { type: integer }
+        ties: { type: integer }
+        pointsFor: { type: integer }
+        pointsAgainst: { type: integer }
+    TeamList:
+      type: object
+      required: [season, items]
+      properties:
+        season: { type: integer }
+        items: { type: array, items: { $ref: "#/components/schemas/Team" } }
+    TeamDetail:
+      type: object
+      required: [team, roster, games]
+      properties:
+        team: { $ref: "#/components/schemas/Team" }
+        roster: { type: array, items: { $ref: "#/components/schemas/PlayerRow" } }
+        games: { type: array, items: { $ref: "#/components/schemas/Game" } }
+    DataSource:
+      type: object
+      required: [name, url, license, coverage, records, sourceUpdatedAt, collectedAt]
+      properties:
+        name: { type: string }
+        url: { type: string }
+        license: { type: string }
+        coverage: { type: string }
+        records: { type: integer }
+        sourceUpdatedAt: { type: string }
+        collectedAt: { type: string }
+    DataSourceList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/DataSource" } }

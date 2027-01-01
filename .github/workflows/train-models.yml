@@ -1,0 +1,80 @@
+# Weekly retraining. Commits the model only if it changed, then redeploys.
+name: Train models
+
+on:
+  schedule:
+    - cron: "41 11 * * 3" # Wednesdays, 11:41 UTC
+  workflow_dispatch:
+    inputs:
+      verify_research:
+        description: "Also check the Big Data Bowl data audit (needs KAGGLE_API_TOKEN)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python -m pytest -q pipelines/tests
+      - run: python pipelines/train_models.py
+      - name: Validate the new model
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          python pipelines/build_nfl_snapshot.py
+          python pipelines/export_static.py
+          python pipelines/validate.py
+      - name: Commit the model if it changed
+        run: |
+          changed=$(git diff -U0 -- ml/performance_forecasting/model.json | grep '^[+-] ' | grep -v trainedAt || true)
+          if [ -z "$changed" ]; then echo "Model unchanged"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ml/performance_forecasting/model.json
+          git commit -m "Retrain forecast models"
+          git push
+
+  publish:
+    needs: train
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/deploy.yml
+
+  # Opt-in, manual only. Competition data stays on the temporary runner:
+  # no uploads, no caching, no printed contents.
+  verify-research:
+    if: github.event_name == 'workflow_dispatch' && inputs.verify_research
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Download and audit competition data
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          dir=research/nfl_big_data_bowl_2027
+          if [ ! -d "$dir" ]; then echo "Research code is not in this repository; nothing to do."; exit 0; fi
+          if [ -z "$KAGGLE_API_TOKEN" ]; then echo "Add the KAGGLE_API_TOKEN repository secret first."; exit 1; fi
+          pip install kaggle pandas
+          kaggle competitions download -c nfl-big-data-bowl-2027 -p "$RUNNER_TEMP/bdb" > /dev/null
+          unzip -q "$RUNNER_TEMP"/bdb/*.zip -d "$RUNNER_TEMP/bdb"
+          python "$dir/audit.py" --data-dir "$RUNNER_TEMP/bdb" --out-dir "$RUNNER_TEMP/bdb-out" > /dev/null
+          rm -rf "$RUNNER_TEMP/bdb" "$RUNNER_TEMP/bdb-out"
+          echo "Data audit completed."

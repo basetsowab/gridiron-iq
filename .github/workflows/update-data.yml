@@ -1,0 +1,17 @@
+# Daily refresh of statistics and predictions.
+name: Update data
+
+on:
+  schedule:
+    - cron: "17 10 * * *" # daily, 10:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  publish:
+    # Called directly: pushes and runs made with GITHUB_TOKEN do not start other workflows.
+    uses: ./.github/workflows/deploy.yml
